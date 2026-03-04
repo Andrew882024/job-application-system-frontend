@@ -14,13 +14,19 @@ type FormState = {
   resumeName: string;
 };
 
+type FormKey = keyof FormState;
+
 const inputBase =
   "h-11 w-full rounded-[6px] border border-[#E5E5E5] bg-white px-3 text-[14px] text-[#111111] placeholder:text-[#777777] focus:border-black focus:outline-none";
 
 const labelBase = "mb-1.5 block text-[14px] font-medium text-[#111111]";
 
+const MAX_RESUME_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
+
 export default function ApplyForm() {
   const fileRef = React.useRef<HTMLInputElement | null>(null);
+  const [resumeFile, setResumeFile] = React.useState<File | null>(null);
+  const [resumeError, setResumeError] = React.useState<string | null>(null);
   const [form, setForm] = React.useState<FormState>({
     name: "",
     email: "",
@@ -33,13 +39,48 @@ export default function ApplyForm() {
     resumeName: "",
   });
 
-  function set<K extends keyof FormState>(key: K, value: FormState[K]) {
-    setForm((prev) => ({ ...prev, [key]: value }));
+  function set(key: FormKey, value: FormState[FormKey]) {
+    setForm((prev) => {
+      const next: FormState = {
+        name: prev.name,
+        email: prev.email,
+        phone: prev.phone,
+        location: prev.location,
+        linkedin: prev.linkedin,
+        office: prev.office,
+        sponsorship: prev.sponsorship,
+        status: prev.status,
+        resumeName: prev.resumeName,
+      };
+      next[key] = value;
+      return next;
+    });
   }
 
-  function onPickResume() {
+  const onPickResume = () => {
+    setResumeError(null);
     fileRef.current?.click();
-  }
+  };
+
+  const onResumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setResumeFile(null);
+      set("resumeName", "");
+      setResumeError(null);
+      return;
+    }
+    if (file.size > MAX_RESUME_SIZE_BYTES) {
+      setResumeFile(null);
+      set("resumeName", "");
+      setResumeError("File must be 10MB or less");
+      e.target.value = "";
+      return;
+    }
+    setResumeFile(file);
+    set("resumeName", file.name);
+    setResumeError(null);
+  };
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -123,8 +164,8 @@ export default function ApplyForm() {
       </div>
 
       <div>
-        <label className={labelBase}>
-          Resume
+        <label className={labelBase} htmlFor="resume">
+          Resume <span className="text-[#777777]">(required)</span>
         </label>
         <div className="flex items-center gap-3">
           <button
@@ -135,15 +176,20 @@ export default function ApplyForm() {
             Attach resume/CV
           </button>
           <span className="text-[14px] text-[#777777]">
-            {form.resumeName ? form.resumeName : "No file selected"}
+            {resumeFile ? resumeFile.name : "No file selected"}
           </span>
         </div>
+        {resumeError && (
+          <p className="mt-1.5 text-[14px] text-red-600">{resumeError}</p>
+        )}
         <input
+          id="resume"
           ref={fileRef}
           type="file"
           className="hidden"
           accept=".pdf,.doc,.docx"
-          onChange={(e) => set("resumeName", e.target.files?.[0]?.name ?? "")}
+          required
+          onChange={onResumeChange}
         />
       </div>
 
