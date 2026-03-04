@@ -1,3 +1,4 @@
+"use client";
 import { use } from "react";
 import ApplyForm from "../../components/ApplyForm";
 import { useParams } from "next/navigation";
@@ -128,7 +129,7 @@ export default function SendApplicationPage() {
           </div>
         </section>
 
-        <section className="pb-14">
+        <section className="">
           <div className="grid gap-10 lg:grid-cols-[65%_35%] lg:gap-12">
             <div className="space-y-10">
               <div className="space-y-4 text-[16px] leading-[1.7] text-[#111111]">
@@ -282,21 +283,24 @@ export default function SendApplicationPage() {
           </div>
         </section>
 
-        <section id="apply" className="pb-20">
-          <div className="mx-auto max-w-[820px] rounded-[8px] border border-[#E5E5E5] bg-[#F9F9F9] p-6 sm:p-8">
-            <h2 className="text-[20px] font-semibold tracking-tight text-[#111111]">
+      </main>
+      <div className="h-px w-full bg-[#E5E5E5] my-15"></div>
+
+      <section id="apply" className="pb-20">
+          <div className="mx-auto max-w-[950px] rounded-[8px] border border-[#E5E5E5] bg-[#F9F9F9] p-6 sm:p-8">
+          <h2 className="text-[20px] font-semibold tracking-tight text-[#111111]">
               Apply here
-            </h2>
-            <div className="mt-6">
+          </h2>
+          <div className="mt-6">
               <ApplyForm />
-            </div>
-            <div className="mt-6 text-[12px] text-[#777777]">
+          </div>
+          <div className="mt-6 text-[12px] text-[#777777]">
               This site is protected by reCAPTCHA and the Google Privacy Policy
               and Terms of Service apply.
-            </div>
           </div>
-        </section>
-      </main>
+          </div>
+      </section>
+      
     </div>
   );
 }
