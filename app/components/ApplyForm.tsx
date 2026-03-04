@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "react-hot-toast";
 
 type FormState = {
   name: string;
@@ -22,11 +23,14 @@ const inputBase =
 const labelBase = "mb-1.5 block text-[14px] font-medium text-[#111111]";
 
 const MAX_RESUME_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
+const ALLOWED_EXTENSIONS = [".pdf", ".doc", ".docx"];
 
 export default function ApplyForm() {
   const fileRef = React.useRef<HTMLInputElement | null>(null);
   const [resumeFile, setResumeFile] = React.useState<File | null>(null);
   const [resumeError, setResumeError] = React.useState<string | null>(null);
+  const [uploadedResumeFilename, setUploadedResumeFilename] = React.useState<string | null>(null);
+  const [uploading, setUploading] = React.useState(false);
   const [form, setForm] = React.useState<FormState>({
     name: "",
     email: "",
@@ -67,12 +71,23 @@ export default function ApplyForm() {
     if (!file) {
       setResumeFile(null);
       set("resumeName", "");
+      setUploadedResumeFilename(null);
       setResumeError(null);
+      return;
+    }
+    const ext = "." + (file.name.split(".").pop() ?? "").toLowerCase();
+    if (!ALLOWED_EXTENSIONS.includes(ext)) {
+      setResumeFile(null);
+      set("resumeName", "");
+      setUploadedResumeFilename(null);
+      setResumeError(`Invalid file type. Allowed: ${ALLOWED_EXTENSIONS.join(", ")}`);
+      e.target.value = "";
       return;
     }
     if (file.size > MAX_RESUME_SIZE_BYTES) {
       setResumeFile(null);
       set("resumeName", "");
+      setUploadedResumeFilename(null);
       setResumeError("File must be 10MB or less");
       e.target.value = "";
       return;
@@ -80,13 +95,91 @@ export default function ApplyForm() {
     setResumeFile(file);
     set("resumeName", file.name);
     setResumeError(null);
+    setUploadedResumeFilename(null);
   };
 
-  function onSubmit(e: React.FormEvent) {
+  async function uploadResume(file: File): Promise<string | null> {
+    const backendUrl = (process.env.NEXT_PUBLIC_API_URL ?? "").trim();
+    const formData = new FormData();
+    formData.append("file", file);
+    const res = await fetch(`${backendUrl}/applicant/upload-resume-or-cv`, {
+      method: "POST",
+      body: formData,
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      const detail = data?.detail;
+      const message =
+        typeof detail === "string"
+          ? detail
+          : Array.isArray(detail) && detail[0]?.msg
+            ? detail[0].msg
+            : detail?.message ?? `Upload failed (${res.status})`;
+      toast.error(message);
+      return null;
+    }
+    const data = (await res.json()) as { filename?: string };
+    if (typeof data?.filename !== "string") {
+      toast.error("Invalid response: missing filename");
+      return null;
+    }
+    setUploadedResumeFilename(data.filename);
+    return data.filename;
+  }
+
+  async function submitApplicationInfo(
+    formData: FormState,
+    storedResumeFilename: string
+  ): Promise<boolean> {
+    const backendUrl = (process.env.NEXT_PUBLIC_API_URL ?? "").trim();
+    const res = await fetch(`${backendUrl}/applicant/upload-job-application-info`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        location: formData.location,
+        linkedin: formData.linkedin,
+        office: formData.office,
+        sponsorship: formData.sponsorship,
+        status: formData.status,
+        resumeName: storedResumeFilename,
+      }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      const detail = data?.detail;
+      const message =
+        typeof detail === "string"
+          ? detail
+          : Array.isArray(detail) && detail[0]?.msg
+            ? detail[0].msg
+            : detail?.message ?? `Submission failed (${res.status})`;
+      toast.error(message);
+      return false;
+    }
+    return true;
+  }
+
+  async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    // Placeholder: wire up to your API later.
-    // Keeping it client-only so the UI matches the design right now.
-    alert("Application submitted (demo).");
+    if (!resumeFile) {
+      const message = "Please attach a resume/CV.";
+      setResumeError(message);
+      toast.error(message);
+      return;
+    }
+    setUploading(true);
+    const filename = await uploadResume(resumeFile);
+    if (filename === null) {
+      setUploading(false);
+      return;
+    }
+    const submitted = await submitApplicationInfo(form, filename);
+    setUploading(false);
+    if (!submitted) return;
+    toast.success("Application submitted successfully.");
   }
 
   return (
@@ -122,7 +215,7 @@ export default function ApplyForm() {
 
       <div>
         <label className={labelBase} htmlFor="phone">
-          Phone number
+          Phone number <span className="text-[#777777]">(required)</span>
         </label>
         <input
           id="phone"
@@ -131,6 +224,7 @@ export default function ApplyForm() {
           value={form.phone}
           onChange={(e) => set("phone", e.target.value)}
           autoComplete="tel"
+          required
         />
       </div>
 
@@ -188,7 +282,6 @@ export default function ApplyForm() {
           type="file"
           className="hidden"
           accept=".pdf,.doc,.docx"
-          required
           onChange={onResumeChange}
         />
       </div>
@@ -237,23 +330,26 @@ export default function ApplyForm() {
 
       <div>
         <label className={labelBase} htmlFor="status">
-          If yes, what status are you on right now?{" "}
-          <span className="text-[#777777]">(required)</span>
+          If yes or unsure, what status are you on right now?{" "}
+          {(form.sponsorship === "yes" || form.sponsorship === "unsure") && (
+            <span className="text-[#777777]">(required)</span>
+          )}
         </label>
         <input
           id="status"
           className={inputBase}
           value={form.status}
           onChange={(e) => set("status", e.target.value)}
-          required
+          required={form.sponsorship === "yes" || form.sponsorship === "unsure"}
         />
       </div>
 
       <button
         type="submit"
-        className="mt-6 inline-flex w-full items-center justify-center rounded-[6px] bg-black px-4 py-3 text-[14px] font-medium text-white hover:bg-[#222222]"
+        disabled={uploading}
+        className="mt-6 inline-flex w-full items-center justify-center rounded-[6px] bg-black px-4 py-3 text-[14px] font-medium text-white hover:bg-[#222222] disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        Submit application
+        {uploading ? "Uploading resume…" : "Submit application"}
       </button>
     </form>
   );
