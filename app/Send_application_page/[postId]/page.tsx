@@ -233,7 +233,7 @@ export default function SendApplicationPage() {
                     </span>
                     Tell a friend
                   </a>
-                  <a href="#" className="flex items-center gap-2 hover:underline">
+                  <a target="_blank" href={`https://www.linkedin.com/sharing/share-offsite/?url=https://activity.ucsd-cssa.com/`} className="flex items-center gap-2 hover:underline">
                     <span className="inline-flex h-4 w-4 items-center justify-center text-[#555555]">
                       <svg
                         viewBox="0 0 24 24"
